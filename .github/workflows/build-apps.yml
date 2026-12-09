@@ -1,11 +1,11 @@
 name: Build installable apps (EAS)
 
-# Runs from the Actions tab, or when a tag starting with "build" is pushed.
+# Runs from the Actions tab, or on any push to the "build" branch.
 # Needs repo secret EXPO_TOKEN (expo.dev → Settings → Access tokens).
 # Optional repo variable EXPO_PUBLIC_API_URL (defaults to https://athx-rewards.onrender.com).
 on:
   push:
-    tags: ['build*']
+    branches: [build]
   workflow_dispatch:
     inputs:
       app:
