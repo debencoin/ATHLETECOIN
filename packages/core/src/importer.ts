@@ -26,10 +26,12 @@ export interface ImportMeta {
 
 export interface ImportResult {
   ok: boolean;
+  /** angular = dynamometer (torque, °/s); linear = bar/press machines such as Ariel CES / Fast-Twitch (force, m/s). */
+  motion: 'angular' | 'linear';
   error?: string;
   meta: ImportMeta;
   columns: { time?: string; torque?: string; velocity?: string; angle?: string; power?: string };
-  units: { torque: 'Nm' | 'ft-lb'; velocity: 'deg/s' | 'rad/s'; angle: 'deg' | 'rad'; time: 's' | 'ms' };
+  units: { torque: 'Nm' | 'ft-lb' | 'N' | 'lb' | 'kg'; velocity: 'deg/s' | 'rad/s' | 'm/s' | 'in/s' | 'ft/s' | 'cm/s'; angle: 'deg' | 'rad' | 'mm'; time: 's' | 'ms' };
   sampleHz: number;
   samples: ImportSample[];
   warnings: string[];
@@ -49,7 +51,9 @@ const RAD_TO_DEG = 57.29577951;
 const MOVE_DPS = 8;
 const MIN_REP_ROM = 15;
 
+const LB_TO_N = 4.448222;
 const COL = {
+  force: /force|load|resist|\blbs?\b|newton|\(n\)|\[n\]/i,
   time: /^(time|t|sec|secs|seconds|ms|msec|elapsed|sample\s*time)\b|time/i,
   torque: /torque|moment|\btq\b|\bnm\b|ft[-\s]?lb/i,
   velocity: /vel|speed|deg\/s|°\/s|rad\/s/i,
@@ -90,7 +94,7 @@ function parseMeta(lines: string[]): ImportMeta {
   const speedRaw = find(/(speed|velocity)/);
   const speed = speedRaw ? num(speedRaw) : NaN;
   return {
-    athlete: find(/^(patient|subject|athlete|name|patient name|client|id)$/),
+    athlete: find(/^(patient|subject|athlete|name|patient name|client|user|user name|id)$/),
     side: /^l|left/i.test(sideRaw) ? 'L' : /^r|right/i.test(sideRaw) ? 'R' : undefined,
     speedDps: Number.isFinite(speed) && speed > 0 ? (/rad/i.test(speedRaw ?? '') ? speed * RAD_TO_DEG : speed) : undefined,
     exercise: find(/^(pattern|joint|movement|exercise|protocol|test)$/),
@@ -104,7 +108,7 @@ export function parseIsokineticExport(text: string): ImportResult {
   const warnings: string[] = [];
   const lines = text.replace(/\r/g, '').split('\n').filter((l) => l.trim().length);
   const empty: ImportResult = {
-    ok: false, meta: { raw: {} }, columns: {}, units: { torque: 'Nm', velocity: 'deg/s', angle: 'deg', time: 's' }, sampleHz: 0, samples: [], warnings,
+    ok: false, motion: 'angular', meta: { raw: {} }, columns: {}, units: { torque: 'Nm', velocity: 'deg/s', angle: 'deg', time: 's' }, sampleHz: 0, samples: [], warnings,
     stats: { durationS: 0, reps: 0, workJ: 0, peakPowerW: 0, avgPowerW: 0, peakTorqueNm: 0, romDeg: 0 },
   };
   if (lines.length < 5) return { ...empty, error: 'File is empty or too short' };
@@ -115,7 +119,7 @@ export function parseIsokineticExport(text: string): ImportResult {
   let header: string[] = [];
   for (let i = 0; i < Math.min(lines.length - 1, 200); i++) {
     const cells = splitRow(lines[i], delim);
-    const hits = (['torque', 'velocity', 'angle', 'time', 'power'] as const).filter((k) => cells.some((c) => COL[k].test(c) && !/^-?[\d.]+$/.test(c))).length;
+    const hits = (['torque', 'force', 'velocity', 'angle', 'time', 'power'] as const).filter((k) => cells.some((c) => COL[k].test(c) && !/^-?[\d.]+$/.test(c))).length;
     const next = splitRow(lines[i + 1], delim);
     if (hits >= 2 && next.filter((c) => Number.isFinite(num(c))).length >= 2) {
       headerIdx = i;
@@ -132,25 +136,45 @@ export function parseIsokineticExport(text: string): ImportResult {
     if (i >= 0) used.add(i);
     return i;
   };
-  const iPow = pick(COL.power, /torque/i);
-  const iTq = pick(COL.torque, /power/i);
+  const iPow = pick(COL.power, /torque|force/i);
+  let iTq = pick(COL.torque, /power/i);
+  let motion: 'angular' | 'linear' = 'angular';
+  if (iTq < 0) {
+    iTq = pick(COL.force, /power/i);
+    if (iTq >= 0) motion = 'linear';
+  }
   const iVel = pick(COL.velocity);
   const iAng = pick(COL.angle);
   const iTime = pick(COL.time);
-  if (iTq < 0) return { ...empty, meta, error: 'No torque column found' };
+  if (iTq < 0) return { ...empty, meta, error: 'No torque or force column found' };
   if (iVel < 0 && iAng < 0) return { ...empty, meta, error: 'Need a velocity or position column' };
 
   const hTq = header[iTq] ?? '';
   const hVel = iVel >= 0 ? header[iVel] : '';
   const hAng = iAng >= 0 ? header[iAng] : '';
   const hTime = iTime >= 0 ? header[iTime] : '';
-  const units: ImportResult['units'] = {
-    torque: /ft[-\s.]?lb|lb[-\s.]?ft/i.test(hTq) ? 'ft-lb' : 'Nm',
-    velocity: /rad/i.test(hVel) ? 'rad/s' : 'deg/s',
-    angle: /rad/i.test(hAng) && !/deg/i.test(hAng) ? 'rad' : 'deg',
-    time: /\bms\b|msec|milli/i.test(hTime) ? 'ms' : 's',
-  };
-  if (units.torque === 'Nm' && !/n[\s.·-]?m/i.test(hTq)) warnings.push(`Torque units not stated in "${hTq}", assuming N·m`);
+  const linVel = (h: string): ImportResult['units']['velocity'] =>
+    /in(ch)?(es)?\s*\/\s*s|ips/i.test(h) ? 'in/s' : /ft\s*\/\s*s|fps/i.test(h) ? 'ft/s' : /cm\s*\/\s*s/i.test(h) ? 'cm/s' : 'm/s';
+  const units: ImportResult['units'] =
+    motion === 'angular'
+      ? {
+          torque: /ft[-\s.]?lb|lb[-\s.]?ft/i.test(hTq) ? 'ft-lb' : 'Nm',
+          velocity: /rad/i.test(hVel) ? 'rad/s' : 'deg/s',
+          angle: /rad/i.test(hAng) && !/deg/i.test(hAng) ? 'rad' : 'deg',
+          time: /\bms\b|msec|milli/i.test(hTime) ? 'ms' : 's',
+        }
+      : {
+          torque: /\blbs?\b|pound/i.test(hTq) ? 'lb' : /\bkg\b/i.test(hTq) ? 'kg' : 'N',
+          velocity: linVel(hVel),
+          angle: 'mm',
+          time: /\bms\b|msec|milli/i.test(hTime) ? 'ms' : 's',
+        };
+  if (motion === 'angular' && units.torque === 'Nm' && !/n[\s.·-]?m/i.test(hTq)) warnings.push(`Torque units not stated in "${hTq}", assuming N·m`);
+  if (motion === 'linear' && units.torque === 'N' && !/\bn\b|newton/i.test(hTq)) warnings.push(`Force units not stated in "${hTq}", assuming newtons`);
+  if (motion === 'linear' && hVel && !/\//.test(hVel)) warnings.push(`Velocity units not stated in "${hVel}", assuming m/s`);
+  // Linear machines: velocity is stored as mm/s and position as mm so the same rep logic applies.
+  const VEL_TO_MMS = { 'm/s': 1000, 'in/s': 25.4, 'ft/s': 304.8, 'cm/s': 10 } as Record<string, number>;
+  const posToMm = /\bin(ch)?(es)?\b/i.test(hAng) ? 25.4 : /\bcm\b/i.test(hAng) ? 10 : /\bmm\b/i.test(hAng) ? 1 : 1000; // default metres
 
   // Sample rate fallback from metadata
   const rateMeta = Object.entries(meta.raw).find(([k]) => /sample.?rate|frequency|hz/.test(k))?.[1];
@@ -162,10 +186,14 @@ export function parseIsokineticExport(text: string): ImportResult {
     let torque = num(c[iTq]);
     if (!Number.isFinite(torque)) continue;
     if (units.torque === 'ft-lb') torque *= FTLB_TO_NM;
+    if (units.torque === 'lb') torque *= LB_TO_N;
+    if (units.torque === 'kg') torque *= 9.80665;
     let angle = iAng >= 0 ? num(c[iAng]) : NaN;
     if (units.angle === 'rad') angle *= RAD_TO_DEG;
+    if (motion === 'linear') angle *= posToMm;
     let velocity = iVel >= 0 ? num(c[iVel]) : NaN;
     if (units.velocity === 'rad/s') velocity *= RAD_TO_DEG;
+    if (motion === 'linear') velocity *= VEL_TO_MMS[units.velocity] ?? 1000;
     let t = iTime >= 0 ? num(c[iTime]) : NaN;
     if (units.time === 'ms') t /= 1000;
     const power = iPow >= 0 ? num(c[iPow]) : NaN;
@@ -206,15 +234,16 @@ export function parseIsokineticExport(text: string): ImportResult {
   // Power: recompute from physics; vendor power columns are only used if they agree.
   let disagree = 0;
   for (const s of samples) {
-    const p = Math.abs(s.torque) * Math.abs(s.velocity / RAD_TO_DEG);
+    // angular: P = τ·ω (rad/s) · linear: P = F·v (m/s)
+    const p = motion === 'angular' ? Math.abs(s.torque) * Math.abs(s.velocity / RAD_TO_DEG) : Math.abs(s.torque) * Math.abs(s.velocity / 1000);
     if (Number.isFinite(s.power) && Math.abs(s.power - p) > Math.max(5, 0.15 * p)) disagree++;
     s.power = p;
   }
-  if (iPow >= 0 && disagree > samples.length * 0.2) warnings.push('Exported power column ignored (recomputed as torque × angular velocity)');
+  if (iPow >= 0 && disagree > samples.length * 0.2) warnings.push('Exported power column ignored (recomputed from torque/force × velocity)');
 
   const stats = computeStats(samples);
   if (stats.reps === 0) warnings.push('No full repetitions detected');
-  return { ok: true, meta, columns: { time: hTime || undefined, torque: hTq, velocity: hVel || undefined, angle: hAng || undefined, power: iPow >= 0 ? header[iPow] : undefined }, units, sampleHz, samples, warnings, stats };
+  return { ok: true, motion, meta, columns: { time: hTime || undefined, torque: hTq, velocity: hVel || undefined, angle: hAng || undefined, power: iPow >= 0 ? header[iPow] : undefined }, units, sampleHz, samples, warnings, stats };
 }
 
 export function computeStats(samples: ImportSample[]) {

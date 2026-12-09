@@ -2,7 +2,9 @@
 
 Connects isokinetic machines that run your **licensed PC software** (Biodex, Humac/CSMi, Cybex, Kin-Com, Con-Trex, …) to AthleteCoin. You don't have to modify that software or run it in a different way.
 
-1. In the licensed software, turn on **raw data export** (time, torque, velocity and position) to a folder, e.g. `C:\Biodex\Export`.
+1. In the licensed software, turn on data export to a folder:
+   - **Fast-Twitch / Ariel CES:** in the exercise options, turn on **DATABASE**. Each session is then written to an ASCII text file. Point the agent at the folder those files land in.
+   - **Biodex / Humac / Cybex:** export raw data (time, torque, velocity and position), e.g. to `C:\Biodex\Export`.
 2. Install Node.js 18+ from https://nodejs.org on that PC.
 3. Copy `config.example.json` → `config.json`. Fill in your **station key** (ask the AthleteCoin admin, see below) and the export folder.
 4. Double-click `start-windows.bat`. On a Mac/Linux, run `node athx-pc-agent.mjs` instead.

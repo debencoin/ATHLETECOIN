@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // ATHX PC Agent — runs on the clinic computer next to your licensed isokinetic
-// software (Biodex, Humac, Cybex, …). It watches the folder that software exports
+// software (Fast-Twitch / Ariel CES, Biodex, Humac, Cybex, …). It watches the folder that software exports
 // raw-data files into and uploads each new file to the ATHX rewards server, which
 // recomputes power/work and credits the athlete's ATHX.
 //
@@ -40,7 +40,7 @@ const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 function athleteFor(file, text) {
   const f = basename(file).split('__');
   if (f.length > 1 && f[0].length >= 3) return f[0];
-  const m = text.slice(0, 4000).match(/^\s*"?(patient(?: name)?|subject|athlete|name|client)"?\s*[:=,\t]\s*"?([A-Za-z0-9_.@-]{3,60})/im);
+  const m = text.slice(0, 4000).match(/^\s*"?(patient(?: name)?|subject|athlete|name|client|user(?: name)?)"?\s*[:=,\t]\s*"?([A-Za-z0-9_.@-]{3,60})/im);
   if (m && !/^\d+$/.test(m[2])) return m[2]; // numeric patient IDs aren't usernames
   return cfg.defaultAthlete;
 }

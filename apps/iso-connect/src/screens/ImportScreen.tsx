@@ -146,9 +146,9 @@ export function ImportScreen() {
       <Card style={{ marginBottom: 14 }}>
         <T v="label" style={{ marginBottom: 6 }}>How it works</T>
         <T v="small" style={{ lineHeight: 20 }}>
-          1. In your licensed software (Biodex, Humac, Cybex, etc.) export the set as raw data (CSV/TXT with time, torque, velocity and position).{'\n'}
+          1. In your licensed software export the set as raw data. Fast-Twitch / Ariel CES: turn on the DATABASE exercise option, which writes each session to an ASCII text file. Biodex, Humac, Cybex: export raw data (time, torque, velocity, position).{'\n'}
           2. Drop the files here, or point the ATHX PC agent at the export folder to upload them automatically.{'\n'}
-          3. We recompute power (torque × angular velocity) and work from the raw data and credit the athlete's ATHX.
+          3. We recompute power (force × velocity, or torque × angular velocity) and work from the raw data and credit the athlete's ATHX.
         </T>
       </Card>
 
@@ -204,17 +204,17 @@ function ImportCard({ it, onChange, onUpload, onRemove, canUpload }: { it: Item;
           <Spacer h={12} />
           <Row gap={10} style={{ flexWrap: 'wrap' }}>
             <MiniStat label="Reps" value={String(s.reps)} />
-            <MiniStat label="Peak torque" value={`${s.peakTorqueNm.toFixed(0)} N·m`} color={colors.concentric} />
+            <MiniStat label={p.motion === 'linear' ? 'Peak force' : 'Peak torque'} value={`${s.peakTorqueNm.toFixed(0)} ${p.motion === 'linear' ? 'N' : 'N·m'}`} color={colors.concentric} />
             <MiniStat label="Peak power" value={`${s.peakPowerW.toFixed(0)} W`} color={colors.volt} />
             <MiniStat label="Avg power" value={`${s.avgPowerW.toFixed(0)} W`} />
             <MiniStat label="Work" value={`${(s.workJ / 1000).toFixed(2)} kJ`} />
-            <MiniStat label="ROM" value={`${s.romDeg.toFixed(0)}°`} color={colors.lab} />
+            <MiniStat label={p.motion === 'linear' ? 'Stroke' : 'ROM'} value={p.motion === 'linear' ? `${(s.romDeg / 10).toFixed(0)} cm` : `${s.romDeg.toFixed(0)}°`} color={colors.lab} />
           </Row>
           <Spacer h={10} />
           <LineChart series={[{ data: series, color: colors.volt }, { data: torque, color: colors.concentric, width: 1.5 }]} height={110} zeroLine fill />
           <Row gap={14} style={{ marginTop: 4 }}>
             <T v="small" color={colors.volt}>● Power W</T>
-            <T v="small" color={colors.concentric}>● Torque N·m</T>
+            <T v="small" color={colors.concentric}>● {p.motion === 'linear' ? 'Force N' : 'Torque N·m'}</T>
           </Row>
           {p.warnings.map((w) => <T key={w} v="small" color={colors.warn} style={{ marginTop: 4 }}>⚠ {w}</T>)}
           <Spacer h={12} />

@@ -42,3 +42,28 @@ describe('PC isokinetic export import', () => {
     expect(parseIsokineticExport('a,b,c\n1,2,3\n4,5,6\n7,8,9\n1,1,1\n2,2,2').ok).toBe(false);
   });
 });
+
+describe('linear machines (Ariel CES / Fast-Twitch style)', () => {
+  it('parses force in lbs + velocity in in/s, computes F·v power', () => {
+    const rows = ['User: john_doe', 'Exercise: Leg Press', 'Time (s)\tForce (lbs)\tVelocity (in/s)\tPosition (in)'];
+    let pos = 0, dir = 1, t = 0;
+    for (let rep = 0; rep < 6; ) {
+      const v = 20 * dir; // 20 in/s
+      pos += v * 0.01;
+      const f = dir > 0 ? 300 : 120; // lbs
+      rows.push(`${t.toFixed(2)}\t${f}\t${v}\t${pos.toFixed(2)}`);
+      t += 0.01;
+      if (pos >= 16) dir = -1;
+      if (pos <= 0 && dir < 0) { dir = 1; rep++; }
+    }
+    const r = parseIsokineticExport(rows.join('\n'));
+    expect(r.ok).toBe(true);
+    expect(r.motion).toBe('linear');
+    expect(r.units).toMatchObject({ torque: 'lb', velocity: 'in/s' });
+    expect(r.stats.reps).toBe(6);
+    // concentric: 300 lb × 20 in/s = 1334 N × 0.508 m/s ≈ 678 W
+    expect(r.stats.peakPowerW).toBeGreaterThan(660);
+    expect(r.stats.peakPowerW).toBeLessThan(700);
+    expect(r.stats.romDeg).toBeGreaterThan(390); // ~16 in = 406 mm
+  });
+});
