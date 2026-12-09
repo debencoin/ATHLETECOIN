@@ -31,7 +31,7 @@ const config: ExpoConfig = {
     ],
   ],
   extra: {
-    apiUrl: process.env.EXPO_PUBLIC_API_URL ?? '',
+    apiUrl: process.env.EXPO_PUBLIC_API_URL ?? 'https://athx-rewards.onrender.com',
     eas: { projectId: process.env.EAS_PROJECT_ID },
   },
 };

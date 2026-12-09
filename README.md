@@ -62,6 +62,9 @@ That gives you an installable APK link. For iOS, use `-p ios` (needs an Apple De
 
 ## Deploy the rewards server
 
+**Live now:** https://athx-rewards.onrender.com (health check: `/health`). All three apps use it by default; set `EXPO_PUBLIC_API_URL` to point a build somewhere else. It's on Render's free plan, so it sleeps when idle and its data resets on redeploy. Move it to Starter with a disk (as `render.yaml` sets up) before real users.
+
+
 - **Render:** New → Blueprint → pick this repo (uses `render.yaml`). Then set `ETH_RPC_URL`, `TREASURY_PRIVATE_KEY` (a **new** wallet) and `DEVICE_KEYS`.
 - **Anywhere with Docker:** `docker build -f server/Dockerfile -t athx . && docker run -p 8080:8080 -v athx:/data --env-file server/.env athx`
 

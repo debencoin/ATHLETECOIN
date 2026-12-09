@@ -43,7 +43,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <AuthProvider apiUrl={process.env.EXPO_PUBLIC_API_URL}>
+      <AuthProvider apiUrl={process.env.EXPO_PUBLIC_API_URL || 'https://athx-rewards.onrender.com'}>
         <DevicesProvider>
           <SetsProvider>
             <Shell />
