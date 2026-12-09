@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "ATHX Wear",
+    "slug": "athx-wearable",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0A0A09",
+    "ios": {
+      "bundleIdentifier": "com.athletecoin.wear",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSBluetoothAlwaysUsageDescription": "Connects to your AthleteCoin machine and wearable to track training and earn ATHX."
+      }
+    },
+    "android": {
+      "package": "com.athletecoin.wear",
+      "adaptiveIcon": {
+        "backgroundColor": "#0A0A09"
+      },
+      "permissions": [
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "react-native-ble-plx",
+        {
+          "isBackgroundEnabled": false,
+          "neverForLocation": true,
+          "bluetoothAlwaysPermission": "Connects to your AthleteCoin machine and wearable to track training and earn ATHX."
+        }
+      ]
+    ]
+  }
+}

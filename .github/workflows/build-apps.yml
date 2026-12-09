@@ -1,8 +1,11 @@
 name: Build installable apps (EAS)
 
-# Run manually from the Actions tab. Needs repo secret EXPO_TOKEN (expo.dev → Access tokens)
-# and repo variable EXPO_PUBLIC_API_URL (your deployed rewards server URL).
+# Runs from the Actions tab, or when a tag starting with "build" is pushed.
+# Needs repo secret EXPO_TOKEN (expo.dev → Settings → Access tokens).
+# Optional repo variable EXPO_PUBLIC_API_URL (defaults to https://athx-rewards.onrender.com).
 on:
+  push:
+    tags: ['build*']
   workflow_dispatch:
     inputs:
       app:
@@ -11,12 +14,12 @@ on:
         options: [all, athletecoin, iso-connect, wearable]
         default: all
       platform:
-        description: Platform
+        description: Platform (iOS needs an Apple Developer account linked in Expo)
         type: choice
         options: [android, ios, all]
         default: android
       profile:
-        description: EAS profile (preview = installable APK / ad-hoc)
+        description: EAS profile (preview = installable APK)
         type: choice
         options: [preview, production]
         default: preview
@@ -25,28 +28,39 @@ jobs:
   build:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         app: [athletecoin, iso-connect, wearable]
+    env:
+      APP: ${{ inputs.app || 'all' }}
+      PLATFORM: ${{ inputs.platform || 'android' }}
+      PROFILE: ${{ inputs.profile || 'preview' }}
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://athx-rewards.onrender.com' }}
     steps:
+      - name: Skip apps not selected
+        id: sel
+        run: |
+          if [ "$APP" = "all" ] || [ "$APP" = "${{ matrix.app }}" ]; then echo "run=yes" >> $GITHUB_OUTPUT; else echo "run=no" >> $GITHUB_OUTPUT; fi
       - uses: actions/checkout@v4
-        if: inputs.app == 'all' || inputs.app == matrix.app
+        if: steps.sel.outputs.run == 'yes'
       - uses: actions/setup-node@v4
-        if: inputs.app == 'all' || inputs.app == matrix.app
+        if: steps.sel.outputs.run == 'yes'
         with:
           node-version: 22
           cache: npm
       - uses: expo/expo-github-action@v8
-        if: inputs.app == 'all' || inputs.app == matrix.app
+        if: steps.sel.outputs.run == 'yes'
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
       - run: npm ci
-        if: inputs.app == 'all' || inputs.app == matrix.app
-      - name: EAS build
-        if: inputs.app == 'all' || inputs.app == matrix.app
+        if: steps.sel.outputs.run == 'yes'
+      - name: Link Expo project (creates it the first time)
+        if: steps.sel.outputs.run == 'yes'
         working-directory: apps/${{ matrix.app }}
-        env:
-          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
-        run: |
-          eas init --non-interactive --force || true
-          eas build --platform ${{ inputs.platform }} --profile ${{ inputs.profile }} --non-interactive --no-wait
+        run: eas init --non-interactive --force
+      - name: EAS build
+        if: steps.sel.outputs.run == 'yes'
+        working-directory: apps/${{ matrix.app }}
+        run: eas build --platform "$PLATFORM" --profile "$PROFILE" --non-interactive --no-wait
