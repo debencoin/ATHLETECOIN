@@ -1,0 +1,34 @@
+# One-click deploy of the ATHX rewards server on Render (render.com → New → Blueprint).
+services:
+  - type: web
+    name: athx-rewards
+    runtime: docker
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: .
+    plan: starter
+    healthCheckPath: /health
+    disk:
+      name: athx-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: ADMIN_KEY
+        generateValue: true
+      - key: DATA_DIR
+        value: /data
+      - key: ATHX_TOKEN_ADDRESS
+        value: "0x6965D89A308562a29Fa73941994C2fAD149671cb"
+      - key: ETH_RPC_URL
+        sync: false
+      - key: TREASURY_PRIVATE_KEY
+        sync: false
+      - key: DEVICE_KEYS
+        value: "{}"
+      - key: MIN_CLAIM_ATHX
+        value: "10"
+      - key: ATHX_PER_KJ
+        value: "2"

@@ -1,0 +1,52 @@
+name: Build installable apps (EAS)
+
+# Run manually from the Actions tab. Needs repo secret EXPO_TOKEN (expo.dev → Access tokens)
+# and repo variable EXPO_PUBLIC_API_URL (your deployed rewards server URL).
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Which app
+        type: choice
+        options: [all, athletecoin, iso-connect, wearable]
+        default: all
+      platform:
+        description: Platform
+        type: choice
+        options: [android, ios, all]
+        default: android
+      profile:
+        description: EAS profile (preview = installable APK / ad-hoc)
+        type: choice
+        options: [preview, production]
+        default: preview
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [athletecoin, iso-connect, wearable]
+    steps:
+      - uses: actions/checkout@v4
+        if: inputs.app == 'all' || inputs.app == matrix.app
+      - uses: actions/setup-node@v4
+        if: inputs.app == 'all' || inputs.app == matrix.app
+        with:
+          node-version: 22
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        if: inputs.app == 'all' || inputs.app == matrix.app
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci
+        if: inputs.app == 'all' || inputs.app == matrix.app
+      - name: EAS build
+        if: inputs.app == 'all' || inputs.app == matrix.app
+        working-directory: apps/${{ matrix.app }}
+        env:
+          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+        run: |
+          eas init --non-interactive --force || true
+          eas build --platform ${{ inputs.platform }} --profile ${{ inputs.profile }} --non-interactive --no-wait

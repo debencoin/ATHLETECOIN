@@ -1,0 +1,23 @@
+{
+  "name": "athletecoin-platform",
+  "private": true,
+  "version": "1.0.0",
+  "description": "AthleteCoin (ATHX) platform: AthleteCoin app, ISO Connect (isokinetic machines over Bluetooth), Wearable app, and the ATHX rewards server.",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "server"
+  ],
+  "scripts": {
+    "test": "npm run test -w @athx/core && npm run test -w @athx/server",
+    "typecheck": "npm run typecheck -w @athx/core -w @athx/server -w @athx/mobile-kit -w athletecoin -w iso-connect -w athx-wearable",
+    "server:dev": "npm run dev -w @athx/server",
+    "server:start": "npm run start -w @athx/server",
+    "app": "npm run start -w athletecoin",
+    "iso": "npm run start -w iso-connect",
+    "wearable": "npm run start -w athx-wearable"
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
+}

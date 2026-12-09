@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typecheck everything
+        run: npm run typecheck
+      - name: Unit tests (protocols, rewards, server)
+        run: npm test
+      - name: Bundle all three apps (proves they build)
+        run: |
+          for app in athletecoin iso-connect wearable; do
+            (cd apps/$app && CI=1 npx expo export --platform android --output-dir /tmp/$app-android)
+          done
+      - name: Web demo builds
+        run: |
+          for app in athletecoin iso-connect wearable; do
+            (cd apps/$app && CI=1 npx expo export --platform web --output-dir ../../web-demo/$app)
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-demo
+          path: web-demo
