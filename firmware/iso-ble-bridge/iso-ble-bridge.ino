@@ -236,6 +236,25 @@ bool sourceRead(float& tq, float& vel, float& ang) {
 }
 void forwardToMachine(const String& cmd) { Serial2.print(cmd + "\n"); }
 
+#elif DATA_SOURCE == SOURCE_ANALOG
+float anZero[3] = {0, 0, 0};
+float machineVolts(int pin) { return (analogReadMilliVolts(pin) / 1000.0f - AN_MID_V) * AN_DIVIDER_GAIN; }
+void sourceBegin() { analogSetAttenuation(ADC_11db); zeroSensors(); }
+void zeroSensors() {  // tare torque & velocity offsets with the machine at rest
+  float t = 0, v = 0;
+  for (int i = 0; i < 32; i++) { t += machineVolts(PIN_AN_TORQUE); v += machineVolts(PIN_AN_VELOCITY); delay(2); }
+  anZero[0] = t / 32; anZero[1] = v / 32;
+}
+bool sourceRead(float& tq, float& vel, float& ang) {
+  float t = 0, v = 0, p = 0;
+  for (int i = 0; i < 4; i++) { t += machineVolts(PIN_AN_TORQUE); v += machineVolts(PIN_AN_VELOCITY); p += machineVolts(PIN_AN_POSITION); }
+  tq = (t / 4 - anZero[0]) * AN_TORQUE_NM_PER_V;
+  vel = (v / 4 - anZero[1]) * AN_VEL_DPS_PER_V;
+  ang = (p / 4) * AN_POS_DEG_PER_V;
+  return true;
+}
+void forwardToMachine(const String&) {}  // the licensed software controls the machine
+
 #else  // SOURCE_SIMULATED
 float simAng = 95; int simDir = -1; uint32_t simPause = 0;
 void sourceBegin() {}

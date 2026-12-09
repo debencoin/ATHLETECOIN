@@ -12,6 +12,9 @@ export interface ServerConfig {
   treasuryKey: string | null;
   minClaimAthx: number;
   deviceKeys: Record<string, string>;
+  /** Clinic computers running licensed isokinetic software: station id -> key. */
+  stationKeys: Record<string, string>;
+  stationMultiplier: number;
   adminKey: string | null;
   rewards: RewardConfig;
 }
@@ -22,6 +25,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     deviceKeys = env.DEVICE_KEYS ? JSON.parse(env.DEVICE_KEYS) : {};
   } catch {
     throw new Error('DEVICE_KEYS must be JSON like {"ATHX-ISO-1A2B":"<hex secret>"}');
+  }
+  let stationKeys: Record<string, string> = {};
+  try {
+    stationKeys = env.STATION_KEYS ? JSON.parse(env.STATION_KEYS) : {};
+  } catch {
+    throw new Error('STATION_KEYS must be JSON like {"tucson-clinic":"<key>"}');
   }
   const authSecret = env.AUTH_SECRET ?? '';
   if (env.NODE_ENV === 'production' && (authSecret.length < 32 || authSecret === 'change-me')) {
@@ -37,6 +46,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     treasuryKey: env.TREASURY_PRIVATE_KEY || null,
     minClaimAthx: num(env.MIN_CLAIM_ATHX, 10),
     deviceKeys,
+    stationKeys,
+    stationMultiplier: num(env.STATION_MULTIPLIER, 1),
     adminKey: env.ADMIN_KEY || null,
     rewards: {
       ...DEFAULT_REWARDS,

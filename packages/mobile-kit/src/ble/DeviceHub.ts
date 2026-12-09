@@ -3,6 +3,7 @@
 // screen without hardware (and so the pipeline is testable).
 import { PermissionsAndroid, Platform } from 'react-native';
 import type { BleManager, Device, Subscription } from 'react-native-ble-plx';
+import { connectWebBluetooth, webBluetoothAvailable } from './webBluetooth';
 import {
   ISO_LINK, WRISTBAND, kindFromServices, base64ToBytes, bytesToBase64, utf8Encode, utf8Decode,
   IsoSimulator, IsoSetAnalyzer, SprintSimulator, decodeFrame, type DeviceKind, type IsoMode, type IsoExercise,
@@ -78,6 +79,18 @@ export function scanDevices(
       if (kinds.includes('wristband')) onFound({ id: 'demo-band', name: 'AthleteWear Demo', kind: 'wristband', rssi: -45, simulated: true });
     }, 400);
   }
+  if (Platform.OS === 'web') {
+    // Browsers can't scan in the background: offer "pair" entries that open the browser's device chooser.
+    setTimeout(() => {
+      if (stopped) return;
+      if (!webBluetoothAvailable()) return opts.onError?.('This browser has no Bluetooth. Use Chrome or Edge on Windows, Mac, ChromeOS or Android (the DEMO devices work everywhere).');
+      if (kinds.includes('iso')) onFound({ id: 'web-pair-iso', name: 'Pair ISO machine (Bluetooth)…', kind: 'iso', rssi: null });
+      if (kinds.includes('wristband')) onFound({ id: 'web-pair-band', name: 'Pair wristband (Bluetooth)…', kind: 'wristband', rssi: null });
+    }, 200);
+    return () => {
+      stopped = true;
+    };
+  }
   (async () => {
     const ok = await requestBlePermissions();
     if (!ok) return opts.onError?.('Bluetooth permission was denied. Enable it in Settings to find your devices.');
@@ -104,6 +117,7 @@ export function scanDevices(
 
 export async function connectDevice(d: FoundDevice): Promise<Connection> {
   if (d.simulated) return d.kind === 'iso' ? new SimulatedIso() : new SimulatedBand();
+  if (Platform.OS === 'web') return connectWebBluetooth(d.kind);
   const m = await getManager();
   if (!m) throw new Error('Bluetooth unavailable');
   m.stopDeviceScan();

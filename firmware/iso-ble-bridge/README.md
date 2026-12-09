@@ -14,6 +14,7 @@ Set `DATA_SOURCE` in `platformio.ini` (or at the top of `config.h`):
 | `SOURCE_SNIFF` | **Do this first** with TCP relay: it prints the machine's raw data to the USB serial monitor so the exact port and line format can be confirmed. | None |
 | `SOURCE_DIRECT_SENSORS` | Machines with no usable controller output. Reads a load cell (HX711) on the lever and an encoder on the axis. | HX711 → GPIO16/17, encoder → GPIO18/19 |
 | `SOURCE_SERIAL` | Controller has a UART/RS-232 port that prints `torque,velocity,angle` lines. | RX GPIO26, TX GPIO27 (use an RS-232 level shifter if needed) |
+| `SOURCE_ANALOG` | **Keep using your licensed PC software.** Most dynamometers (Biodex System 3/4, Humac, Cybex) have an analog output port with torque, velocity and position voltages. The bridge reads those, so the licensed software runs the machine while ISO Connect gets the same live data over Bluetooth. | 3 signals → GPIO34/35/32 through the divider below |
 | `SOURCE_SIMULATED` | Bench test with no machine. | None |
 
 > **Important — confirm the TCP format.** The old app's code is compiled (Hermes bytecode), so the machine's exact port and packet layout couldn't be read out of it. `SOURCE_TCP_RELAY` accepts `torque,velocity,angle` or `T:…,V:…,A:…` lines on port `8080` by default. Run `SOURCE_SNIFF` once and send the serial-monitor output to whoever maintains this repo. Mapping it is a small change in `sourceRead()`.
@@ -32,6 +33,18 @@ PlatformIO: `pio run -t upload && pio device monitor`
 Arduino IDE: open `iso-ble-bridge.ino`, board **ESP32 Dev Module**, Upload.
 
 Open **ISO Connect** → Scan → `ATHX-ISO-0001` → Train.
+
+## Analog output wiring (SOURCE_ANALOG)
+
+Analog outputs are typically ±5 V, but the ESP32 can only read 0–3.3 V. Put this divider on **each** of the torque, velocity and position signals:
+
+```
+machine signal ──[ 22 kΩ ]──┬── ESP32 GPIO (34 / 35 / 32)
+                            ├──[ 10 kΩ ]── 3.3 V
+                            └──[ 10 kΩ ]── GND        (machine analog GND ↔ ESP32 GND)
+```
+
+This maps ±5 V to about 0.42–2.27 V (`AN_MID_V 1.34`, `AN_DIVIDER_GAIN 5.4`). Look up the volts-per-unit for each channel in your dynamometer manual's analog-output section and put them in `AN_TORQUE_NM_PER_V`, `AN_VEL_DPS_PER_V` and `AN_POS_DEG_PER_V`. Sending `ZERO` with the machine at rest tares torque and velocity. If your outputs are ±10 V, use a 47 kΩ input resistor with `AN_MID_V 1.49` and `AN_DIVIDER_GAIN 10.4`.
 
 ## Calibration (direct sensors)
 

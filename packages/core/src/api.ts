@@ -76,6 +76,25 @@ export interface LeaderRow {
   athx: number;
 }
 
+export interface StationImportBody {
+  athlete: string;
+  fileName: string;
+  text: string;
+  side?: 'L' | 'R';
+  speed?: number;
+  exercise?: string;
+  startedAt?: number;
+}
+
+export interface StationImportResult {
+  entry: LedgerEntry;
+  athlete: string;
+  summary: IsoSetSummary;
+  stats: { durationS: number; reps: number; workJ: number; peakPowerW: number; avgPowerW: number; peakTorqueNm: number; romDeg: number };
+  warnings: string[];
+  sampleHz: number;
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -85,12 +104,13 @@ export class ApiError extends Error {
 export class AthxApi {
   constructor(public baseUrl: string, public token: string | null = null) {}
 
-  private async req<T>(method: string, path: string, body?: unknown): Promise<T> {
+  private async req<T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
     const res = await fetch(`${this.baseUrl.replace(/\/$/, '')}${path}`, {
       method,
       headers: {
         'content-type': 'application/json',
         ...(this.token ? { authorization: `Bearer ${this.token}` } : {}),
+        ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -147,6 +167,14 @@ export class AthxApi {
   }
   leaderboard() {
     return this.req<{ rows: LeaderRow[] }>('GET', '/leaderboard');
+  }
+  /** Clinic PC: check a station key. */
+  stationMe(stationKey: string) {
+    return this.req<{ station: { id: string; label?: string } }>('GET', '/stations/me', undefined, { 'x-station-key': stationKey });
+  }
+  /** Clinic PC: upload a raw export from licensed isokinetic software and credit an athlete. */
+  stationImport(stationKey: string, b: StationImportBody) {
+    return this.req<StationImportResult>('POST', '/stations/import', b, { 'x-station-key': stationKey });
   }
   health() {
     return this.req<{ ok: boolean; payoutsEnabled: boolean; token: string }>('GET', '/health');

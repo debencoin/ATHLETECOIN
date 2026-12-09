@@ -1,4 +1,5 @@
 export * from './ble/DeviceHub';
+export * from './ble/webBluetooth';
 export * from './ble/DevicesProvider';
 export * from './hooks/useIsoSession';
 export * from './hooks/useWristband';

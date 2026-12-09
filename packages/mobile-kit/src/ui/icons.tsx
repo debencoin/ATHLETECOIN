@@ -25,5 +25,6 @@ export const Icon = {
   check: ({ color, size }: P) => <S size={size}><Path d="m5 12 5 5 9-10" {...st(color)} /></S>,
   chevron: ({ color, size }: P) => <S size={size}><Path d="m9 6 6 6-6 6" {...st(color)} /></S>,
   trophy: ({ color, size }: P) => <S size={size}><Path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6" {...st(color)} /></S>,
+  upload: ({ color, size }: P) => <S size={size}><Path d="M12 16V4M7 9l5-5 5 5M4 20h16" {...st(color)} /></S>,
   stop: ({ color, size }: P) => <S size={size}><Rect x={6} y={6} width={12} height={12} rx={2} {...st(color)} /></S>,
 };

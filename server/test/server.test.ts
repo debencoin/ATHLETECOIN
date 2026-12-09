@@ -15,7 +15,7 @@ let base: string;
 const chain = new FakeChain();
 
 beforeAll(async () => {
-  const cfg = loadConfig({ DEVICE_KEYS: JSON.stringify({ [DEV]: SECRET }), MIN_CLAIM_ATHX: '1' } as NodeJS.ProcessEnv);
+  const cfg = loadConfig({ DEVICE_KEYS: JSON.stringify({ [DEV]: SECRET }), MIN_CLAIM_ATHX: '1', ADMIN_KEY: 'adm' } as NodeJS.ProcessEnv);
   const app = createApp(cfg, new Store(null), chain);
   server = app.listen(0);
   await new Promise((r) => server.once('listening', r));
@@ -90,5 +90,24 @@ describe('rewards server', () => {
     await api.submitIsoSet(sign(simulatedSet('set-5')));
     const after = (await api.challenges()).challenges.find((c) => c.id === power.id)!;
     expect(after.participants[0].progress).toBeGreaterThan(0);
+  });
+});
+
+describe('clinic station import (licensed PC software exports)', () => {
+  it('admin creates a station; PC uploads an export; athlete gets ATHX', async () => {
+    const { sampleExportCsv } = await import('@athx/core');
+    const admin = await fetch(`${base}/admin/stations`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-admin-key': 'adm' }, body: JSON.stringify({ id: 'tucson-clinic', label: 'Tucson Clinic' }) });
+    expect(admin.status).toBe(201);
+    const { key } = await admin.json();
+    const pc = new AthxApi(base);
+    expect((await pc.stationMe(key)).station.id).toBe('tucson-clinic');
+    await expect(pc.stationMe('tucson-clinic.nope')).rejects.toMatchObject({ status: 401 });
+    const text = sampleExportCsv({ reps: 6, speed: 60, athlete: 'john_doe' });
+    const r = await pc.stationImport(key, { athlete: 'john_doe', fileName: 'set1.csv', text });
+    expect(r.athlete).toBe('john_doe');
+    expect(r.stats.reps).toBe(6);
+    expect(r.entry.athx).toBeGreaterThan(0);
+    await expect(pc.stationImport(key, { athlete: 'john_doe', fileName: 'set1.csv', text })).rejects.toMatchObject({ status: 409 });
+    await expect(pc.stationImport(key, { athlete: 'nobody_here', fileName: 'x.csv', text: sampleExportCsv({ reps: 2 }) })).rejects.toMatchObject({ status: 404 });
   });
 });

@@ -1,8 +1,8 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import {
-  applyDailyCap, canonicalSummary, isoSetReward, sprintReward, stepsReward, isEthAddress, ATHX_TOKEN,
+  applyDailyCap, canonicalSummary, parseIsokineticExport, importToSummary, isoSetReward, sprintReward, stepsReward, isEthAddress, ATHX_TOKEN,
   type Challenge, type LedgerEntry, type User, type WalletView,
 } from '@athx/core';
 import type { ServerConfig } from './config';
@@ -19,10 +19,10 @@ const publicUser = ({ passHash: _p, ...u }: StoredUser): User => u;
 export function createApp(cfg: ServerConfig, store: Store, chain: ChainLike) {
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '256kb' }));
+  app.use(express.json({ limit: '8mb' })); // raw exports from PC software can be a few MB
   app.use((req, res, next) => {
     res.setHeader('access-control-allow-origin', cfg.corsOrigin);
-    res.setHeader('access-control-allow-headers', 'content-type, authorization, x-admin-key');
+    res.setHeader('access-control-allow-headers', 'content-type, authorization, x-admin-key, x-station-key');
     res.setHeader('access-control-allow-methods', 'GET, POST, PUT, DELETE, OPTIONS');
     if (req.method === 'OPTIONS') return void res.sendStatus(204);
     next();
@@ -358,12 +358,87 @@ export function createApp(cfg: ServerConfig, store: Store, chain: ChainLike) {
     res.json({ rows });
   });
 
+  // ---------- clinic stations (PCs running licensed isokinetic software) ----------
+  const sha = (s: string) => createHash('sha256').update(s).digest();
+  const stationFromKey = (key: string | undefined): { id: string; label?: string } | null => {
+    if (!key) return null;
+    const [id] = key.split('.');
+    const envKey = cfg.stationKeys[id];
+    const stored = store.db.stations[id];
+    const want = envKey ? sha(envKey) : stored ? Buffer.from(stored.keyHash, 'hex') : null;
+    if (!want) return null;
+    const got = sha(key);
+    return got.length === want.length && timingSafeEqual(got, want) ? { id, label: stored?.label ?? id } : null;
+  };
+  const station = (req: Request & { station?: { id: string; label?: string } }, res: Response, next: NextFunction) => {
+    const s = stationFromKey(req.headers['x-station-key'] as string | undefined);
+    if (!s) return void res.status(401).json({ error: 'Invalid station key' });
+    req.station = s;
+    next();
+  };
+
+  app.get('/stations/me', station, (req: Request & { station?: { id: string; label?: string } }, res) => res.json({ station: req.station }));
+
+  app.post('/stations/import', station, (req: Request & { station?: { id: string; label?: string } }, res) => {
+    const b = parse(
+      z.object({
+        athlete: z.string().trim().min(1).max(120),
+        fileName: z.string().max(260).default('export.csv'),
+        text: z.string().min(20).max(8_000_000),
+        side: z.enum(['L', 'R']).optional(),
+        speed: z.number().min(0).max(1000).optional(),
+        exercise: z.string().max(40).optional(),
+        startedAt: z.number().int().optional(),
+      }),
+      req.body,
+    );
+    const key = b.athlete.toLowerCase();
+    const user = store.db.users.find((u) => u.username.toLowerCase() === key || u.email.toLowerCase() === key);
+    if (!user) throw new HttpError(404, `No AthleteCoin account "${b.athlete}". Ask the athlete to sign up first.`);
+    const parsed = parseIsokineticExport(b.text);
+    if (!parsed.ok) throw new HttpError(422, parsed.error ?? 'Could not read file');
+    const fileHash = createHash('sha256').update(b.text).digest('hex');
+    const replayKey = `station:${req.station!.id}:${fileHash}`;
+    if (store.db.seenSessions[replayKey]) throw new HttpError(409, 'This file was already imported');
+    const nowSec = Math.floor(Date.now() / 1000);
+    const summary = importToSummary(parsed, {
+      dev: `station:${req.station!.id}`,
+      sid: fileHash.slice(0, 16),
+      start: b.startedAt && b.startedAt > nowSec - 30 * 86400 && b.startedAt <= nowSec + 300 ? b.startedAt : nowSec,
+      side: b.side,
+      speed: b.speed,
+      exercise: b.exercise,
+    });
+    const result = isoSetReward(summary, true, cfg.rewards);
+    const athx = result.ok ? Math.round(Math.min(cfg.rewards.maxAthxPerSet, result.athx * cfg.stationMultiplier) * 100) / 100 : 0;
+    const entry = credit(user, 'iso_set', athx, result.ok ? `Imported from ${req.station!.label ?? req.station!.id}` : result.reason, {
+      dev: summary.dev, sid: summary.sid, ex: summary.ex, mode: summary.mode, side: summary.side, speed: summary.speed, reps: summary.reps,
+      workJ: summary.work_j, peakW: summary.peak_dw / 10, avgW: summary.avg_dw / 10, peakNm: summary.peak_dnm / 10, romDeg: summary.rom_dd / 10,
+      durMs: summary.dur_ms, verified: true, source: 'pc-import', fileName: b.fileName,
+    });
+    store.db.seenSessions[replayKey] = entry.id;
+    if (entry.athx > 0) {
+      bumpChallenges(user, 'watts', summary.work_j / 1000);
+      bumpChallenges(user, 'reps', summary.reps);
+    }
+    store.save();
+    res.status(201).json({ entry, athlete: user.username, summary, stats: parsed.stats, warnings: parsed.warnings, units: parsed.units, sampleHz: parsed.sampleHz });
+  });
+
   // ---------- admin ----------
   app.post('/admin/devices', admin, (req, res) => {
     const b = parse(z.object({ id: z.string().min(3).max(64), secret: z.string().regex(/^[0-9a-fA-F]{64}$/), label: z.string().max(80).optional() }), req.body);
     store.db.devices[b.id] = { secret: b.secret.toLowerCase(), label: b.label, createdAt: new Date().toISOString() };
     store.save();
     res.status(201).json({ ok: true, id: b.id });
+  });
+
+  app.post('/admin/stations', admin, (req, res) => {
+    const b = parse(z.object({ id: z.string().regex(/^[a-z0-9-]{3,40}$/, 'lowercase letters, numbers and dashes'), label: z.string().max(80).optional() }), req.body);
+    const key = `${b.id}.${randomBytes(24).toString('hex')}`;
+    store.db.stations[b.id] = { keyHash: sha(key).toString('hex'), label: b.label ?? b.id, createdAt: new Date().toISOString() };
+    store.save();
+    res.status(201).json({ id: b.id, key, note: 'Shown once. Enter it in the ISO Connect web app (Import → Station key) or the PC agent.' });
   });
 
   app.get('/admin/stats', admin, (_req, res) => {

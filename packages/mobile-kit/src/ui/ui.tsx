@@ -36,7 +36,8 @@ export function Num({ value, unit, size = 34, color = colors.text, unitColor = c
 // ---------- layout ----------
 export function Screen({ children, scroll = true, padded = true, style, refreshControl }: { children: React.ReactNode; scroll?: boolean; padded?: boolean; style?: StyleProp<ViewStyle>; refreshControl?: React.ReactElement<any> }) {
   const inset = useSafeAreaInsets();
-  const pad = { paddingTop: inset.top + 8, paddingHorizontal: padded ? 18 : 0, paddingBottom: 110 };
+  // On wide screens (clinic PCs) keep content in a readable centred column.
+  const pad = { paddingTop: inset.top + 8, paddingHorizontal: padded ? 18 : 0, paddingBottom: 110, width: '100%' as const, maxWidth: 1180, alignSelf: 'center' as const };
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {scroll ? (

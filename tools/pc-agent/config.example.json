@@ -1,0 +1,7 @@
+{
+  "server": "https://athx-rewards.onrender.com",
+  "stationKey": "PASTE-STATION-KEY-HERE",
+  "folder": "C:\\Biodex\\Export",
+  "defaultAthlete": "",
+  "extensions": [".csv", ".txt", ".tsv", ".dat", ".asc"]
+}

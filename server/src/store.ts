@@ -14,10 +14,12 @@ export interface DB {
   posts: (Post & { likedBy: string[] })[];
   challenges: Challenge[];
   devices: Record<string, { secret: string; label?: string; createdAt: string }>;
+  /** Clinic stations: id -> sha256(key) */
+  stations: Record<string, { keyHash: string; label?: string; createdAt: string }>;
   seenSessions: Record<string, string>; // session id -> ledger id (replay protection)
 }
 
-const empty = (): DB => ({ users: [], ledger: [], posts: [], challenges: [], devices: {}, seenSessions: {} });
+const empty = (): DB => ({ users: [], ledger: [], posts: [], challenges: [], devices: {}, stations: {}, seenSessions: {} });
 
 export class Store {
   db: DB;

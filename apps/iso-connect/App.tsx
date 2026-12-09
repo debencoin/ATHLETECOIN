@@ -8,9 +8,10 @@ import { ConnectScreen } from './src/screens/ConnectScreen';
 import { TrainScreen } from './src/screens/TrainScreen';
 import { LabScreen } from './src/screens/LabScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
+import { ImportScreen } from './src/screens/ImportScreen';
 import { SetsProvider } from './src/sets';
 
-type Tab = 'connect' | 'train' | 'lab' | 'profile';
+type Tab = 'connect' | 'train' | 'lab' | 'import' | 'profile';
 
 function Shell() {
   const { user, ready } = useAuth();
@@ -24,6 +25,7 @@ function Shell() {
       {tab === 'connect' && <ConnectScreen onReady={() => setTab('train')} />}
       {tab === 'train' && <TrainScreen goConnect={() => setTab('connect')} />}
       {tab === 'lab' && <LabScreen />}
+      {tab === 'import' && <ImportScreen />}
       {tab === 'profile' && <ProfileScreen onSignOut={() => setDemo(false)} />}
       <TabBar
         active={tab}
@@ -32,6 +34,7 @@ function Shell() {
           { key: 'connect', label: 'Machine', icon: (c) => <Icon.bluetooth color={c} /> },
           { key: 'train', label: 'Train', icon: (c) => <Icon.bolt color={c} /> },
           { key: 'lab', label: 'Lab', icon: (c) => <Icon.flask color={c} /> },
+          { key: 'import', label: 'Import', icon: (c) => <Icon.upload color={c} /> },
           { key: 'profile', label: 'Profile', icon: (c) => <Icon.user color={c} /> },
         ]}
       />
