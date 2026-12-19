@@ -1,13 +1,24 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, View } from 'react-native';
-import { colors, type Challenge, type Post } from '@athx/core';
-import { Badge, Button, Card, Chip, Icon, Input, Num, Row, Screen, Spacer, T, useAuth, Wordmark } from '@athx/mobile-kit';
+import { colors, type Challenge, type WalletView, type Post } from '@athx/core';
+import { Badge, Button, Card, useDevices, Icon, Input, Num, Row, Screen, Spacer, T, useAuth, Wordmark } from '@athx/mobile-kit';
+
+import { TrainingHero } from './TrainingHero';
 
 export function HomeScreen({ goPlay }: { goPlay: () => void }) {
   const { api, user } = useAuth();
   const [posts, setPosts] = useState<Post[]>([]);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
-  const [pending, setPending] = useState<number | null>(null);
+  const [wallet, setWallet] = useState<WalletView | null>(null);
+  const { connections } = useDevices();
+  const connected = !!(connections.iso || connections.wristband);
+  const history = wallet?.history ?? [];
+  const peak = Math.max(0, ...history.map(e => Number(e.meta?.peakW) || 0));
+  const stats = [
+    { label: 'Peak W', value: peak ? Math.round(peak) : '—', icon: Icon.gauge, color: colors.volt },
+    { label: 'ISO sets', value: history.filter(e => e.kind === 'iso_set').length, icon: Icon.bolt, color: colors.brandHot },
+    { label: 'Sprints', value: history.filter(e => e.kind === 'sprint').length, icon: Icon.run, color: colors.lab },
+  ];
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -19,7 +30,7 @@ export function HomeScreen({ goPlay }: { goPlay: () => void }) {
       const [f, c, w] = await Promise.all([api.feed(), api.challenges(), api.wallet()]);
       setPosts(f.posts);
       setChallenges(c.challenges);
-      setPending(w.pendingAthx + (w.onChainAthx ?? 0));
+      setWallet(w);
       setErr(null);
     } catch (e) {
       setErr((e as Error).message);
@@ -43,27 +54,27 @@ export function HomeScreen({ goPlay }: { goPlay: () => void }) {
     <Screen refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.brand} />}>
       <Row style={{ justifyContent: 'space-between', marginBottom: 18 }}>
         <Wordmark />
-        {pending !== null ? (
-          <View style={{ backgroundColor: colors.brandSoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: colors.brand }}>
-            <T v="small" color={colors.text} style={{ fontWeight: '800' }}>{pending.toFixed(2)} ATHX</T>
-          </View>
-        ) : null}
+        {wallet ? <Badge color={colors.brandHot} label={`${(wallet.pendingAthx + (wallet.onChainAthx ?? 0)).toFixed(2)} ATHX`} /> : !user ? <Badge label="DEMO" color={colors.lab} /> : null}
       </Row>
-
-      <T v="h1">What's new{user ? `, ${user.username}` : ''}?</T>
-      <Spacer h={12} />
-
-      <Card glow={colors.brand} tone="high" onPress={goPlay} style={{ marginBottom: 16 }}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <View style={{ flex: 1 }}>
-            <T v="label" color={colors.brand}>Train & Earn</T>
-            <T v="h2" style={{ marginTop: 4 }}>Power = ATHX</T>
-            <T v="small" style={{ marginTop: 4 }}>Hook up your ISO machine or band and start earning.</T>
-          </View>
-          <Icon.bolt color={colors.volt} size={44} />
+      <Pressable accessibilityRole="button" accessibilityLabel={connected ? 'Open training' : 'Connect device'} onPress={goPlay} style={({pressed}) => ({opacity: pressed ? 0.82 : 1})}>
+        <TrainingHero connected={connected} />
+      </Pressable>
+      <Row style={{justifyContent: 'space-between', marginBottom: 12, flexWrap: 'wrap'}}>
+        <T v="h2">Performance</T>
+        <Row gap={4}>
+          <Icon.bluetooth size={16} color={connected ? colors.good : colors.textDim} />
+          <T v="small" color={connected ? colors.good : colors.textDim}>{connected ? [connections.iso && 'ISO', connections.wristband && 'Band'].filter(Boolean).join(' + ') + ' connected' : 'No device'}</T>
         </Row>
-      </Card>
-
+      </Row>
+      <Row gap={8} align="stretch" style={{marginBottom: 18}}>
+        {stats.map(({label, value, icon: Symbol, color}) => (
+          <View key={label} style={{flex: 1, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: '#171819'}}>
+            <Symbol color={color} size={21} />
+            <T v="h1" style={{marginTop: 10, fontVariant: ['tabular-nums']}}>{wallet ? value : '—'}</T>
+            <T v="small">{label}</T>
+          </View>
+        ))}
+      </Row>
       {user ? (
         <Card style={{ marginBottom: 16 }}>
           <Input placeholder="Share a session or a win…" value={text} onChangeText={setText} multiline style={{ minHeight: 60 }} />
@@ -106,11 +117,7 @@ export function HomeScreen({ goPlay }: { goPlay: () => void }) {
         </>
       ) : null}
 
-      <Row gap={8} style={{ marginBottom: 12 }}>
-        <Chip label="For You" on />
-        <Chip label="Following" />
-        <Chip label="Trending" />
-      </Row>
+      {user && <T v="h2" style={{marginBottom: 12}}>Community feed</T>}
       {posts.length === 0 && user ? <T v="small">No posts yet. Be the first to share a session.</T> : null}
       {posts.map((p) => (
         <Card key={p.id} style={{ marginBottom: 10 }}>

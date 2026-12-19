@@ -11,7 +11,7 @@ export function PlayScreen() {
   const [showDevices, setShowDevices] = useState(!connections.iso && !connections.wristband);
   return (
     <Screen>
-      <Header kicker="Play" title="Train & Earn" right={<Button small variant="outline" title={showDevices ? 'Done' : 'Devices'} onPress={() => setShowDevices(!showDevices)} />} />
+      <Header kicker="Training" title="Train & Earn" right={<Button small variant="outline" title={showDevices ? 'Done' : 'Devices'} onPress={() => setShowDevices(!showDevices)} />} />
       <Row gap={10} style={{ marginBottom: 14 }}>
         <DeviceTile label="ISO machine" name={connections.iso?.name} />
         <DeviceTile label="Wearable" name={connections.wristband?.name} />
@@ -39,9 +39,9 @@ function DeviceTile({ label, name }: { label: string; name?: string }) {
     <Card style={{ flex: 1, padding: 12 }} glow={name ? colors.good : undefined}>
       <Row gap={6}>
         <Dot color={name ? colors.good : colors.textMute} />
-        <T v="label">{label}</T>
+        <T v="label" style={{flexShrink: 1}}>{label}</T>
       </Row>
-      <T v="h3" style={{ marginTop: 6 }} numberOfLines={1}>{name ?? 'Not connected'}</T>
+      <T v="h3" style={{ marginTop: 6 }} numberOfLines={1}>{name ?? 'Offline'}</T>
     </Card>
   );
 }

@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors } from '@athx/core';
-import { AuthProvider, AuthScreen, DevicesProvider, Icon, TabBar, useAuth } from '@athx/mobile-kit';
+import { AuthProvider, AuthScreen, DevicesProvider, Icon, useAuth } from '@athx/mobile-kit';
 import { Onboarding } from './src/screens/Onboarding';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { PlayScreen } from './src/screens/PlayScreen';
@@ -14,6 +14,30 @@ import { ProfileScreen } from './src/screens/ProfileScreen';
 
 type Tab = 'home' | 'play' | 'discover' | 'wallet' | 'profile';
 const ONBOARDED = 'athx.onboarded.v1';
+
+function TabBar({ tabs, active, onChange }: {
+  tabs: { key: Tab; label: string; icon: (color: string) => React.ReactNode }[];
+  active: Tab;
+  onChange: (key: Tab) => void;
+}) {
+  const { bottom } = useSafeAreaInsets();
+  return (
+    <View style={{ flexDirection: 'row', backgroundColor: '#121314', borderTopWidth: 1, borderColor: '#303133', paddingBottom: Math.max(8, bottom) }}>
+      {tabs.map(({ key, label, icon }) => {
+        const selected = active === key;
+        const color = selected ? colors.brandHot : '#a8acb1';
+        return (
+          <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected }} onPress={() => onChange(key)}
+            style={({pressed}) => ({ flex: 1, alignItems: 'center', backgroundColor: pressed ? colors.brandSoft : 'transparent', paddingBottom: 5 })}>
+            <View style={{ height: 3, width: 32, borderRadius: 2, backgroundColor: selected ? color : 'transparent', marginBottom: 9 }} />
+            {icon(color)}
+            <Text style={{ color, fontSize: 11, fontWeight: '700', marginTop: 4 }}>{label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 
 function Shell() {
   const { user, ready } = useAuth();
@@ -49,7 +73,7 @@ function Shell() {
         onChange={setTab}
         tabs={[
           { key: 'home', label: 'Home', icon: (c) => <Icon.home color={c} /> },
-          { key: 'play', label: 'Play', icon: (c) => <Icon.bolt color={c} /> },
+          { key: 'play', label: 'Train', icon: (c) => <Icon.bolt color={c} /> },
           { key: 'discover', label: 'Discover', icon: (c) => <Icon.compass color={c} /> },
           { key: 'wallet', label: 'Wallet', icon: (c) => <Icon.wallet color={c} /> },
           { key: 'profile', label: 'Profile', icon: (c) => <Icon.user color={c} /> },
@@ -62,12 +86,16 @@ function Shell() {
 export default function App() {
   return (
     <SafeAreaProvider>
+      <View style={{flex: 1, backgroundColor: '#060708'}}>
+      <View style={{flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center'}}>
       <StatusBar style="light" />
       <AuthProvider apiUrl={process.env.EXPO_PUBLIC_API_URL || 'https://athx-rewards.onrender.com'}>
         <DevicesProvider>
           <Shell />
         </DevicesProvider>
       </AuthProvider>
+      </View>
+      </View>
     </SafeAreaProvider>
   );
 }
