@@ -1,3 +1,4 @@
+import { Highlights } from './Media';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, View } from 'react-native';
 import { colors, type Challenge, type WalletView, type Post } from '@athx/core';
@@ -75,6 +76,7 @@ export function HomeScreen({ goPlay }: { goPlay: () => void }) {
           </View>
         ))}
       </Row>
+      <Highlights />
       {user ? (
         <Card style={{ marginBottom: 16 }}>
           <Input placeholder="Share a session or a win…" value={text} onChangeText={setText} multiline style={{ minHeight: 60 }} />

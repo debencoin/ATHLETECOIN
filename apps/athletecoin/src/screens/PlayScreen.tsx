@@ -1,3 +1,4 @@
+import { MachineBanner } from './Media';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { colors, isoSetReward, sprintReward, type LeaderRow } from '@athx/core';
@@ -28,6 +29,7 @@ export function PlayScreen() {
           <T v="small">Connect a device (or a DEMO device) to start training. For full isokinetic analysis use the ISO Connect app.</T>
         </Card>
       ) : null}
+      {!connections.iso && !connections.wristband && <MachineBanner />}
       <CreateChallenge />
       <Leaderboard />
     </Screen>

@@ -1,3 +1,4 @@
+import { Feature } from './Media';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, RefreshControl, View } from 'react-native';
 import { ATHX_TOKEN, colors, isEthAddress, shortAddress, type WalletView } from '@athx/core';
@@ -34,6 +35,7 @@ export function WalletScreen() {
     return (
       <Screen>
         <Header kicker="Wallet" title="My ATHX" />
+        <Feature name="coin" />
         <T v="body" color={colors.textDim}>Sign in to see your ATHX balance and claim rewards.</T>
       </Screen>
     );
@@ -55,6 +57,7 @@ export function WalletScreen() {
   return (
     <Screen refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.brand} />}>
       <Header kicker="Wallet" title="My ATHX Balance" />
+      <Feature name="coin" />
       <Card glow={colors.brand} tone="high" style={{ marginBottom: 12 }}>
         <T v="label" color={colors.brand}>AthleteCoin</T>
         <Num value={((w?.pendingAthx ?? 0) + (w?.onChainAthx ?? 0)).toLocaleString(undefined, { maximumFractionDigits: 2 })} unit="ATHX" size={44} />

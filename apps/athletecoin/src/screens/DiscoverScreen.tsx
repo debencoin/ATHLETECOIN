@@ -1,3 +1,4 @@
+import { Feature } from './Media';
 import React from 'react';
 import { ScrollView, View } from 'react-native';
 import { colors } from '@athx/core';
@@ -19,6 +20,7 @@ export function DiscoverScreen() {
   return (
     <Screen>
       <Header kicker="Discover" title="Marketplace" right={<Badge label="COMING SOON" color={colors.lab} />} />
+      <Feature name="jordan" />
       <Card glow={colors.volt} tone="high" style={{ marginBottom: 16 }}>
         <Row gap={14}>
           <Logo size={64} />
