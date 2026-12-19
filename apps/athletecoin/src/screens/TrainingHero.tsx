@@ -6,10 +6,11 @@ import { Icon, Row, T } from '@athx/mobile-kit';
 
 export function TrainingHero({ intro = false, connected = false }: {intro?: boolean; connected?: boolean}) {
   const { width } = useWindowDimensions();
+  const photoSize = Math.min(528, width - 38);
   const size = Math.min(64, Math.max(32, width * 0.104));
   return (
     <View style={{ backgroundColor: '#090909', overflow: 'hidden', borderRadius: 22, borderWidth: 1, borderColor: '#493326', marginBottom: 18 }}>
-      <Image source={require('../../sprint.jpg')} resizeMode="cover" style={{ position: 'absolute', top: 0, right: 0, width: '100%', maxWidth: 530, aspectRatio: 1 }} />
+      <Image source={require('../../sprint.jpg')} resizeMode="cover" style={{ position: 'absolute', top: 0, right: 0, width: photoSize, height: photoSize }} />
       <View style={StyleSheet.absoluteFill}>
         <Svg width="100%" height="100%">
           <Defs>
